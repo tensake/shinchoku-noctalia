@@ -1,0 +1,11 @@
+[[task]]
+name = "Anki"
+enabled = true
+icon = "book-open"
+repeat = "daily"
+start = "17:00"
+end = "19:00"
+launch_command = "anki"
+completion_check_command = "check-anki-reviews"
+hide_when_completed = true
+show_before_start = "5m"

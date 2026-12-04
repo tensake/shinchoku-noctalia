@@ -1,0 +1,30 @@
+id = "tensake/shinchoku-noctalia"
+name = "Shinchoku"
+version = "0.1.0"
+plugin_api = 56
+author = "tensake"
+icon = "book"
+description = "Shinchoku learning statistics and scheduled tasks."
+tags = ["bar", "productivity"]
+
+[[widget]]
+id = "dashboard"
+entry = "widget.luau"
+hover_highlight = true
+
+[[service]]
+id = "scheduler"
+entry = "task_service.luau"
+
+[[service]]
+id = "statistics"
+entry = "stats_service.luau"
+
+[[panel]]
+id = "menu"
+entry = "menu.luau"
+width = 760
+height = 440
+placement = "attached"
+position = "auto"
+open_near_click = true
