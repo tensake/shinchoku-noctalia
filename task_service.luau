@@ -7,7 +7,7 @@ local configPath = configDir .. "/config.toml"
 local dataDir = noctalia.pluginDataDir()
 local statePath = dataDir and (dataDir .. "/state.json")
 local state = { version = 1, tasks = {} }
-local tasks, enabledTasks, periods, controls = {}, {}, {}, {}
+local activeTasks, enabledTasks, periods, controls = {}, {}, {}, {}
 local queue = {}
 local dirty, blocked, readingConfig = false, false, false
 local lastConfig, configError, saveError, lastView
@@ -291,31 +291,29 @@ local function refresh(now)
 
   local rows = {}
   controls = {}
-  for _, task in ipairs(tasks) do
-    if task.settings.enabled then
-      local plan = periods[task.id] or Schedule.around(task, today)
-      periods[task.id] = plan
-      local current, nextPeriod = plan.current, plan.next
-      if now < current.start then current, nextPeriod = plan.previous, current end
+  for _, task in ipairs(activeTasks) do
+    local plan = periods[task.id] or Schedule.around(task, today)
+    periods[task.id] = plan
+    local current, nextPeriod = plan.current, plan.next
+    if now < current.start then current, nextPeriod = plan.previous, current end
 
-      local entry = state.tasks[task.id]
-      if not entry then
-        entry = { since = now < current.finish and current.date or today, occurrences = {} }
-        state.tasks[task.id] = entry
-        dirty = true
-      end
-      if current.date >= entry.since then
-        addRow(rows, task, getRecord(entry, current), current, now)
-      end
-      if task.preview > 0 and now >= nextPeriod.start - task.preview then
-        addRow(rows, task, getRecord(entry, nextPeriod), nextPeriod, now)
-      end
-      -- Keep the immediately preceding recorded occurrence actionable after rollover.
-      local preceding = current == plan.current and plan.previous or plan.beforePrevious
-      local previous = entry.occurrences[preceding.key]
-      if previous and not previous.completed and not previous.dismissed and now >= preceding.finish then
-        addRow(rows, task, previous, preceding, now, true)
-      end
+    local entry = state.tasks[task.id]
+    if not entry then
+      entry = { since = now < current.finish and current.date or today, occurrences = {} }
+      state.tasks[task.id] = entry
+      dirty = true
+    end
+    if current.date >= entry.since then
+      addRow(rows, task, getRecord(entry, current), current, now)
+    end
+    if task.preview > 0 and now >= nextPeriod.start - task.preview then
+      addRow(rows, task, getRecord(entry, nextPeriod), nextPeriod, now)
+    end
+    -- Keep the immediately preceding recorded occurrence actionable after rollover.
+    local preceding = current == plan.current and plan.previous or plan.beforePrevious
+    local previous = entry.occurrences[preceding.key]
+    if previous and not previous.completed and not previous.dismissed and now >= preceding.finish then
+      addRow(rows, task, previous, preceding, now, true)
     end
   end
   table.sort(rows, function(a, b)
@@ -334,9 +332,13 @@ end
 local function applyConfig(parsed, raw)
   local now = nowSeconds()
   enabledTasks = {}
-  local menuTasks = {}
+  -- Disabled tasks still belong in the menu, but never in the one-second scheduler loop.
+  local active, menuTasks = {}, {}
   for _, task in ipairs(parsed) do
-    if task.settings.enabled then enabledTasks[task.id] = true end
+    if task.settings.enabled then
+      enabledTasks[task.id] = true
+      table.insert(active, task)
+    end
     table.insert(menuTasks, { id = task.id, settings = task.settings })
   end
   for id, entry in pairs(state.tasks) do
@@ -350,7 +352,7 @@ local function applyConfig(parsed, raw)
       end
     end
   end
-  tasks, periods, lastConfig, configError = parsed, {}, raw, nil
+  activeTasks, periods, lastConfig, configError = active, {}, raw, nil
   refresh(now)
   noctalia.state.set("menuTasks", menuTasks)
 end

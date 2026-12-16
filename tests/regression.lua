@@ -36,6 +36,22 @@ end = "19:00"
 repeat = "daily"
 ]=],
 }
+local configPath = "~/.config/shinchoku-noctalia/config.toml"
+local disabled = {}
+for i = 1, 128 do
+  disabled[i] = string.format([=[
+
+[[task]]
+name = "Paused task %d"
+id = "paused-%d"
+start = "17:00"
+end = "19:00"
+repeat = "daily"
+enabled = false
+]=], i, i)
+end
+files[configPath] = files[configPath] .. table.concat(disabled)
+
 local jsonSequence = 0
 local function clone(value)
   if type(value) ~= "table" then return value end
@@ -62,6 +78,7 @@ noctalia = {
   notifyError = error,
   json = {
     encode = function(value)
+      if type(value) == "boolean" then return tostring(value) end
       jsonSequence = jsonSequence + 1
       local key = tostring(jsonSequence)
       objects[key] = clone(value)
@@ -94,6 +111,9 @@ end
 
 local yesterday, today = "2026-12-03", "2026-12-04"
 assert(find(yesterday) and not find(yesterday).canDismiss)
+assert(#fields.menuTasks == 129 and #fields.rows == 1)
+assert(fields.menuTasks[2].id == "paused-1" and not fields.menuTasks[2].settings.enabled)
+assert(not objects[files["/state/state.json"]].tasks["paused-1"])
 dismiss(yesterday)
 assert(find(yesterday).stage ~= "Dismissed")
 now = date(4) + 8 * 3600
@@ -113,4 +133,12 @@ update()
 dismiss(today)
 assert(find(today).stage == "Dismissed" and not find(today).visible and not find(today).action)
 
-print("Vocabulary comparisons and overdue dismissal passed.")
+now = now + 1
+noctalia.state.set("action", { action = "edit", id = "paused-1", fields = { enabled = true },
+  expected = { enabled = false }, token = "enable-paused-1", source = "test", time = now, sequence = now })
+assert(fields.menuResult.token == "enable-paused-1" and not fields.menuResult.error, fields.menuResult.error)
+assert(#fields.menuTasks == 129 and fields.menuTasks[2].settings.enabled)
+assert(#fields.rows == 2 and objects[files["/state/state.json"]].tasks["paused-1"])
+assert(not objects[files["/state/state.json"]].tasks["paused-2"])
+
+print("Vocabulary comparisons, overdue dismissal and disabled-task activation passed.")
